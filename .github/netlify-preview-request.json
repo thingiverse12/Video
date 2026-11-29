@@ -1,7 +1,0 @@
-{
-  "mode": "anonymous-preview",
-  "branch": "arena/01a0e99b-video",
-  "requestId": "6e029671-fd6b-4e90-86fd-5ca418c8d351",
-  "requestedAt": "2026-09-28T20:06:16.883Z",
-  "purpose": "Publish the game with its server-side /api/ai endpoint for the current Arena session branch"
-}
