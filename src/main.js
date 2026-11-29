@@ -10,16 +10,76 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 const scene = new THREE.Scene();
-const SKY = 0xbcd6ea;
-scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 55, 205);
+
+// Skymningshimmel: djupblå topp → isblå mitt → varm horisont
+const skyCanvas = document.createElement('canvas');
+skyCanvas.width = 2; skyCanvas.height = 512;
+{
+  const c = skyCanvas.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.0, '#12274a');
+  g.addColorStop(0.36, '#2c4a78');
+  g.addColorStop(0.60, '#7fa1c7');
+  g.addColorStop(0.76, '#d9b28c');
+  g.addColorStop(1.0, '#eccfae');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 2, 512);
+}
+const skyTex = new THREE.CanvasTexture(skyCanvas);
+skyTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = skyTex;
+scene.fog = new THREE.Fog(0xa9b9cf, 55, 205);
 
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 600);
 
-scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x8fa2b5, 1.0));
-const sun = new THREE.DirectionalLight(0xfff4e0, 1.6);
-sun.position.set(50, 90, 30);
+scene.add(new THREE.HemisphereLight(0xdcecff, 0x5c6f8a, 0.95));
+const sun = new THREE.DirectionalLight(0xffd9a8, 1.35);
+sun.position.set(50, 70, 30);
 scene.add(sun);
+
+/* --- Måne, horisontglöd och stjärnor --- */
+
+function radialTexture(inner, mid, outer) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  const g = c.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.45, mid);
+  g.addColorStop(1, outer);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const moon = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: radialTexture('rgba(244,250,255,1)', 'rgba(214,233,250,0.85)', 'rgba(214,233,250,0)'),
+  transparent: true, fog: false, depthWrite: false
+}));
+moon.scale.set(30, 30, 1);
+scene.add(moon);
+const horizonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: radialTexture('rgba(255,196,130,0.5)', 'rgba(255,170,110,0.22)', 'rgba(255,170,110,0)'),
+  transparent: true, fog: false, depthWrite: false
+}));
+horizonGlow.scale.set(320, 110, 1);
+scene.add(horizonGlow);
+
+const STARS_N = 90;
+const starPos = new Float32Array(STARS_N * 3);
+for (let i = 0; i < STARS_N; i++) {
+  starPos[i * 3] = (Math.random() - 0.5) * 320;
+  starPos[i * 3 + 1] = 30 + Math.random() * 130;
+  starPos[i * 3 + 2] = (Math.random() - 0.5) * 320;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  color: 0xdfeaff, size: 0.9, transparent: true, opacity: 0.8, fog: false, depthWrite: false
+}));
+stars.frustumCulled = false;
+scene.add(stars);
 
 /* ---------------- Terräng ---------------- */
 
@@ -78,9 +138,9 @@ for (const im of [canopyIM, trunkIM, rockIM]) {
 canopyIM.count = 0; trunkIM.count = 0; rockIM.count = 0;
 
 // Portmaterial (delade)
-const poleMat = new THREE.MeshStandardMaterial({ color: 0x2b5ea7, roughness: 0.6 });
-const flagMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide });
-const bannerBase = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.7, side: THREE.DoubleSide });
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c4d78, roughness: 0.55, metalness: 0.25 });
+const flagMat = new THREE.MeshStandardMaterial({ color: 0xf3f8ff, roughness: 0.7, side: THREE.DoubleSide });
+const bannerBase = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.65, side: THREE.DoubleSide });
 const poleGeo = new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8);
 const flagGeo = new THREE.PlaneGeometry(0.5, 0.5);
 const bannerGeo = new THREE.PlaneGeometry(6.4, 0.9);
@@ -116,10 +176,10 @@ function makeChunk(i) {
     const wx = posAttr.getX(k), wz = posAttr.getZ(k) + zCenter;
     const h = terrainHeight(wx, wz);
     posAttr.setY(k, h);
-    const t = 0.88 + hash2(Math.floor(wx * 1.3), Math.floor(wz * 1.3)) * 0.12;
-    colors[k * 3] = t;
-    colors[k * 3 + 1] = t;
-    colors[k * 3 + 2] = Math.min(1, t + 0.04);
+    const t = 0.90 + hash2(Math.floor(wx * 1.3), Math.floor(wz * 1.3)) * 0.10;
+    colors[k * 3] = t * 0.90;
+    colors[k * 3 + 1] = t * 0.955;
+    colors[k * 3 + 2] = Math.min(1, t * 1.03);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
@@ -148,7 +208,7 @@ function makeChunk(i) {
     for (const g of gates) if (Math.abs(z - g.z) < 7 && Math.abs(x - g.x) < 5.5) nearGate = true;
     if (nearGate) continue;
     const s = 0.8 + rng() * 0.9;
-    const c = new THREE.Color().setHSL(0.36 + (rng() - 0.5) * 0.05, 0.34, 0.16 + rng() * 0.10);
+    const c = new THREE.Color().setHSL(0.38 + (rng() - 0.5) * 0.05, 0.38, 0.10 + rng() * 0.09);
     obstacles.push({
       kind: 'tree', x, z, s, baseY: terrainHeight(x, z) - 0.25,
       r: 1.0 * s, h: 4.2 * s, ry: rng() * Math.PI * 2, color: c.getHex()
@@ -163,7 +223,7 @@ function makeChunk(i) {
     for (const g of gates) if (Math.abs(z - g.z) < 7 && Math.abs(x - g.x) < 5.5) nearGate = true;
     if (nearGate) continue;
     const s = 0.5 + rng() * 1.0;
-    const c = new THREE.Color().setHSL(0.58, 0.06, 0.36 + rng() * 0.16);
+    const c = new THREE.Color().setHSL(0.60, 0.10, 0.34 + rng() * 0.14);
     obstacles.push({
       kind: 'rock', x, z, s, baseY: terrainHeight(x, z) - 0.35 * s,
       r: 0.95 * s, h: 1.0 * s, rx: (rng() - 0.5) * 0.8, ry: rng() * Math.PI * 2, rz: (rng() - 0.5) * 0.8,
@@ -258,6 +318,11 @@ function buildSled() {
     new THREE.BoxGeometry(0.22, 0.12, 0.05),
     new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffd166, emissiveIntensity: 1 }));
   light.position.set(0, 0.86, -1.16); g.add(light);
+  const headLight = new THREE.PointLight(0xffc978, 30, 22, 1.8);
+  headLight.position.set(0, 0.9, -1.2);
+  g.add(headLight);
+  headLight.target.position.set(0, 0.2, -12);
+  g.add(headLight.target);
   return g;
 }
 const sled = buildSled();
@@ -280,7 +345,7 @@ for (let i = 0; i < SPRAY_N; i++) sprayPos[i * 3 + 1] = -999;
 const sprayGeo = new THREE.BufferGeometry();
 sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
 const spray = new THREE.Points(sprayGeo,
-  new THREE.PointsMaterial({ color: 0xffffff, size: 0.17, transparent: true, opacity: 0.85, depthWrite: false }));
+  new THREE.PointsMaterial({ color: 0xeef5ff, size: 0.17, transparent: true, opacity: 0.85, depthWrite: false }));
 spray.frustumCulled = false;
 scene.add(spray);
 let sprayIdx = 0;
@@ -301,7 +366,7 @@ for (let i = 0; i < SNOW_N; i++) {
 const snowGeo = new THREE.BufferGeometry();
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
 const snow = new THREE.Points(snowGeo,
-  new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.8, depthWrite: false }));
+  new THREE.PointsMaterial({ color: 0xeaf4ff, size: 0.25, transparent: true, opacity: 0.8, depthWrite: false }));
 snow.frustumCulled = false;
 scene.add(snow);
 function wrapAround(v, s) { return ((v % s) + s) % s - s / 2; }
@@ -419,6 +484,7 @@ const toastEl = document.getElementById('toast');
 const elSpeed = document.getElementById('speed');
 const elDist = document.getElementById('dist');
 const elScore = document.getElementById('score');
+const elSpeedFill = document.getElementById('speedFill');
 const muteBtn = document.getElementById('muteBtn');
 
 let toastTimer = null;
@@ -431,11 +497,11 @@ function toast(text) {
 
 function showMenu() {
   overlay.classList.remove('hidden');
-  const bestLine = best > 0 ? `<p class="sub" style="margin-top:10px;opacity:.7">Din bästa poäng: <b>${best}</b></p>` : '';
+  const bestLine = best > 0 ? `<p class="sub" style="margin-top:10px;opacity:.7">Din bästa poäng: <b>${best}</b> ❄</p>` : '';
   panel.innerHTML = `
-    <h1>SKOTERBACKEN</h1>
-    <p class="sub">Gas i och åk skoter ner för backen! Undvik träd och stenar,
-    hoppa från kullarna och ta slalomportarna för extra poäng.</p>
+    <h1><span class="flake">❄</span> SKOTERBACKEN <span class="flake">❄</span></h1>
+    <p class="sub">Skymningen faller över backen. Gas i, hoppa från kullarna,
+    ta slalomportarna för extra poäng — och stick före träden!</p>
     <button id="startBtn">Starta åket ▶</button>
     ${bestLine}
     <div class="keys">
@@ -454,11 +520,12 @@ function showOver() {
   if (isRecord) { best = score; try { localStorage.setItem('skoterbacken_best', String(best)); } catch (e) {} }
   panel.innerHTML = `
     <h1 class="crash">KRAASCH!</h1>
-    <p class="sub">Du åkte <b>${Math.floor(P.dist)} m</b> och tog <b>${P.gateCount}</b> slalomportar.${isRecord ? ' Nytt rekord! 🏆' : ''}</p>
+    ${isRecord ? '<div class="badge">🏆 Nytt rekord</div>' : ''}
+    <p class="sub">Du åkte <b>${Math.floor(P.dist)} m</b> och tog <b>${P.gateCount}</b> slalomportar i skymningen.</p>
     <div class="stats-row">
-      <div><b>${score}</b><small>poäng</small></div>
-      <div><b>${Math.floor(P.dist)}</b><small>meter</small></div>
-      <div><b>${best}</b><small>bästa</small></div>
+      <div class="c-score"><b>${score}</b><small>poäng</small></div>
+      <div class="c-dist"><b>${Math.floor(P.dist)}</b><small>meter</small></div>
+      <div class="c-best"><b>${best}</b><small>bästa</small></div>
     </div>
     <button id="againBtn">Kör igen ▶</button>`;
   document.getElementById('againBtn').onclick = startGame;
@@ -627,7 +694,7 @@ function update(dt, t) {
     const gy2 = terrainHeight(P.x, P.z);
     shadow.position.set(P.x, gy2 + 0.06, P.z);
     const air = P.y - gy2;
-    shadow.material.opacity = Math.max(0.08, Math.min(0.4, 0.4 - air * 0.04));
+    shadow.material.opacity = Math.max(0.07, Math.min(0.34, 0.34 - air * 0.04));
     const shScale = 1 + air * 0.06;
     shadow.scale.set(shScale, shScale, shScale);
 
@@ -645,6 +712,7 @@ function update(dt, t) {
     elSpeed.textContent = Math.round(P.speed * 3.6);
     elDist.textContent = Math.floor(P.dist);
     elScore.textContent = Math.floor(P.dist) + P.gateCount * 100;
+    elSpeedFill.style.width = Math.min(100, (P.speed / 44) * 100) + '%';
 
   } else if (state === 'menu') {
     // Idle-kamera som kretsar kring skotern
@@ -653,7 +721,7 @@ function update(dt, t) {
     camera.lookAt(P.x, P.y + 1.0, P.z);
     sled.position.set(P.x, P.y + Math.sin(t * 2) * 0.03, P.z);
     shadow.position.set(P.x, terrainHeight(P.x, P.z) + 0.06, P.z);
-    shadow.material.opacity = 0.4;
+    shadow.material.opacity = 0.34;
   }
 
   // ---- snösim-partiklar ----
@@ -683,6 +751,16 @@ function update(dt, t) {
   const centerIndex = Math.floor(-P.z / CHUNK_LEN);
   updateChunks(centerIndex);
   if (instancesDirty) rebuildInstances();
+
+  // ---- himmelselement: måne, horisontglöd, stjärnor ----
+  moon.position.set(camera.position.x - 95, camera.position.y + 65, camera.position.z - 170);
+  horizonGlow.position.set(camera.position.x + 45, camera.position.y + 4, camera.position.z - 195);
+  for (let i = 0; i < STARS_N; i++) {
+    starPos[i * 3] = camera.position.x + wrapAround(starPos[i * 3] - camera.position.x, 320);
+    starPos[i * 3 + 1] = camera.position.y + 30 + wrapAround(starPos[i * 3 + 1] - camera.position.y - 30, 160);
+    starPos[i * 3 + 2] = camera.position.z + wrapAround(starPos[i * 3 + 2] - camera.position.z, 320);
+  }
+  starGeo.attributes.position.needsUpdate = true;
 
   audioTick();
 }
