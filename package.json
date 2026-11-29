@@ -1,0 +1,11 @@
+{
+  "name": "skoterbacken",
+  "private": true,
+  "type": "module",
+  "description": "Skoterbacken — 3D-spel (Three.js) med headless-agentter för visuell QA, speltest och modellgenerering",
+  "scripts": {
+    "build": "echo \"static site - nothing to build\"",
+    "agents": "node agents/model-agent.mjs && node agents/visual-agent.mjs && node agents/playtest-agent.mjs",
+    "test": "node agents/playtest-agent.mjs"
+  }
+}

@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import * as THREE from '../lib/three.module.js';
+import { buildSled } from './models.js';
 
 /* ============================================================
    SKOTERBACKEN — åk skoter ner för en oändlig backe
@@ -18,10 +19,11 @@ skyCanvas.width = 2; skyCanvas.height = 512;
   const c = skyCanvas.getContext('2d');
   const g = c.createLinearGradient(0, 0, 0, 512);
   g.addColorStop(0.0, '#12274a');
-  g.addColorStop(0.36, '#2c4a78');
-  g.addColorStop(0.60, '#7fa1c7');
-  g.addColorStop(0.76, '#d9b28c');
-  g.addColorStop(1.0, '#eccfae');
+  g.addColorStop(0.30, '#2c4a78');
+  g.addColorStop(0.50, '#7fa1c7');
+  g.addColorStop(0.62, '#d9b28c');
+  g.addColorStop(0.76, '#eccfae');
+  g.addColorStop(1.0, '#f2e2c4');
   c.fillStyle = g;
   c.fillRect(0, 0, 2, 512);
 }
@@ -130,12 +132,15 @@ const trunkIM = new THREE.InstancedMesh(
 const rockIM = new THREE.InstancedMesh(
   new THREE.IcosahedronGeometry(1, 0),
   new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), 160);
-for (const im of [canopyIM, trunkIM, rockIM]) {
+const capIM = new THREE.InstancedMesh(
+  new THREE.ConeGeometry(0.62, 0.9, 7),
+  new THREE.MeshStandardMaterial({ color: 0xf5faff, roughness: 0.95, flatShading: true }), 400);
+for (const im of [canopyIM, trunkIM, rockIM, capIM]) {
   im.frustumCulled = false;
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(im);
 }
-canopyIM.count = 0; trunkIM.count = 0; rockIM.count = 0;
+canopyIM.count = 0; trunkIM.count = 0; rockIM.count = 0; capIM.count = 0;
 
 // Portmaterial (delade)
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c4d78, roughness: 0.55, metalness: 0.25 });
@@ -248,7 +253,10 @@ function rebuildInstances() {
         trunkIM.setMatrixAt(tt, _m.compose(_p, _q, _s)); tt++;
         _p.set(o.x, o.baseY + 2.7 * o.s, o.z);
         canopyIM.setMatrixAt(tc, _m.compose(_p, _q, _s));
-        canopyIM.setColorAt(tc, _c.setHex(o.color)); tc++;
+        canopyIM.setColorAt(tc, _c.setHex(o.color));
+        _p.set(o.x, o.baseY + 3.45 * o.s, o.z); _s.set(o.s, o.s, o.s);
+        capIM.setMatrixAt(tc, _m.compose(_p, _q, _s));
+        tc++;
       } else {
         _q.setFromEuler(_e.set(o.rx, o.ry, o.rz));
         _p.set(o.x, o.baseY + 0.55 * o.s, o.z);
@@ -258,10 +266,11 @@ function rebuildInstances() {
       }
     }
   }
-  canopyIM.count = tc; trunkIM.count = tt; rockIM.count = tr;
+  canopyIM.count = tc; trunkIM.count = tt; rockIM.count = tr; capIM.count = tc;
   canopyIM.instanceMatrix.needsUpdate = true;
   trunkIM.instanceMatrix.needsUpdate = true;
   rockIM.instanceMatrix.needsUpdate = true;
+  capIM.instanceMatrix.needsUpdate = true;
   if (canopyIM.instanceColor) canopyIM.instanceColor.needsUpdate = true;
   if (rockIM.instanceColor) rockIM.instanceColor.needsUpdate = true;
   instancesDirty = false;
@@ -285,46 +294,8 @@ function updateChunks(centerIndex) {
 }
 
 /* ---------------- Skotern ---------------- */
+/* Modellerna byggs av agents/model-agent.mjs → src/models.js */
 
-function buildSled() {
-  const g = new THREE.Group();
-  const mat = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 2.3), mat(0xd62828));
-  body.position.y = 0.55; g.add(body);
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.28, 0.8), mat(0xd62828));
-  hood.position.set(0, 0.78, -0.75); hood.rotation.x = -0.12; g.add(hood);
-  const windshield = new THREE.Mesh(
-    new THREE.BoxGeometry(0.7, 0.34, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x9bd1e5, roughness: 0.2, transparent: true, opacity: 0.7 }));
-  windshield.position.set(0, 1.0, -0.32); windshield.rotation.x = -0.45; g.add(windshield);
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 1.3), mat(0x1d1d1d, 0.95));
-  seat.position.set(0, 0.85, 0.35); g.add(seat);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.35, 4, 8), mat(0x1e3a8a, 0.9));
-  torso.position.set(0, 1.18, 0.35); g.add(torso);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat(0xf1f1f1, 0.4));
-  helmet.position.set(0, 1.52, 0.35); g.add(helmet);
-  for (const side of [-1, 1]) {
-    const ski = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 1.15), mat(0xffd60a, 0.5));
-    ski.position.set(side * 0.42, 0.18, -1.05); ski.rotation.y = side * -0.06;
-    g.add(ski);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), mat(0x14213d, 0.9));
-    leg.position.set(side * 0.24, 0.62, -0.45); g.add(leg);
-  }
-  const track = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, 1.15), mat(0x222222, 0.95));
-  track.position.set(0, 0.28, 0.62); g.add(track);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.06), mat(0x333333, 0.6));
-  bar.position.set(0, 1.05, -0.42); g.add(bar);
-  const light = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.12, 0.05),
-    new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffd166, emissiveIntensity: 1 }));
-  light.position.set(0, 0.86, -1.16); g.add(light);
-  const headLight = new THREE.PointLight(0xffc978, 30, 22, 1.8);
-  headLight.position.set(0, 0.9, -1.2);
-  g.add(headLight);
-  headLight.target.position.set(0, 0.2, -12);
-  g.add(headLight.target);
-  return g;
-}
 const sled = buildSled();
 scene.add(sled);
 
@@ -781,6 +752,18 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+/* ---------------- Debug-krok för agenterna ---------------- */
+
+window.__SKOTER__ = {
+  THREE, scene, camera, renderer, P, keys, chunks,
+  sled, shadow, sprayGeo, snowGeo,
+  canopyIM, trunkIM, rockIM, capIM,
+  terrainHeight, wrapAround,
+  state: () => state,
+  startGame,
+  counts: () => ({ canopy: canopyIM.count, trunk: trunkIM.count, rock: rockIM.count, cap: capIM.count })
+};
 
 /* ---------------- Start ---------------- */
 
