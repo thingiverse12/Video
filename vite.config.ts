@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { resolve } from 'node:path';
 
 export default defineConfig({
   base: process.env.PAGES_BASE || '/',
@@ -9,6 +10,11 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 650,
     rollupOptions: {
+      // Multi-page: nämna alla HTML-entrypunkter så bägge byggs till dist/
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        gta: resolve(__dirname, 'gta.html'),
+      },
       output: { manualChunks: { 'vendor-three': ['three'], 'vendor-react': ['react', 'react-dom/client', 'react/jsx-runtime'] } },
     },
   },
