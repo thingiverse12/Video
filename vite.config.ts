@@ -13,7 +13,7 @@ export default defineConfig({
       // Multi-page: nämna alla HTML-entrypunkter så bägge byggs till dist/
       input: {
         main: resolve(__dirname, 'index.html'),
-        gta: resolve(__dirname, 'gta.html'),
+        game: resolve(__dirname, 'game.html'),
       },
       output: { manualChunks: { 'vendor-three': ['three'], 'vendor-react': ['react', 'react-dom/client', 'react/jsx-runtime'] } },
     },
